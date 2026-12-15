@@ -26,7 +26,7 @@ const { chromium } = require("playwright"),
     await a.keyboard.press("Enter");
     await a.keyboard.press("Escape");
     await a.touchscreen.tap(965, 310);
-    await a.touchscreen.tap(540, 280);
+    await a.touchscreen.tap(540, 336);
     assert(
       await a.evaluate(
         () => book.quest === 1 && mode === "run" && !town && p.x === 152,

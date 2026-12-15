@@ -12,6 +12,10 @@ html = html.replace(
   '<script src="depths.js"></script>',
   () => "<script>" + read("depths.js") + "</script>",
 );
+html = html.replace(
+  '<script src="wild.js"></script>',
+  () => "<script>" + read("wild.js") + "</script>",
+);
 for (const asset of ["town.png", "forest.png", "depths.png"]) {
   if (!html.includes(asset)) throw Error("Missing reference to " + asset);
   html = html.replace(

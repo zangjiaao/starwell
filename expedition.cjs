@@ -16,7 +16,7 @@ const { resolve } = require("node:path");
     );
     await page.keyboard.press("Enter");
     await page.touchscreen.tap(965, 310);
-    await page.touchscreen.tap(540, 224);
+    await page.touchscreen.tap(540, 280);
     assert(await page.evaluate(() => !!dive && depthsArt.naturalWidth > 0));
     // Probe the locked arena, then traverse back up with only the grapple.
     assert(
