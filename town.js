@@ -90,6 +90,7 @@ function nearby() {
   return stops.findIndex((x) => abs(x - p.x) < 94);
 }
 function camp() {
+  if (dive) return diveCamp();
   return (
     !cave &&
     p.ground &&
@@ -153,7 +154,7 @@ function options() {
       () => {
         if (!book.quest) {
           book.quest = 1;
-          say("在第一道断崖对面寻找风羽");
+          say("从林冠入口向右下方寻找风羽");
         } else if (book.quest === 1) {
           if (!book.found[0]) return say("需要将风羽安全带回");
           book.coins += 8;
@@ -217,7 +218,10 @@ function options() {
       },
     );
   }
-  if (panel === 4) add("进入地下一层   ·   垂露森林", descend);
+  if (panel === 4) {
+    add("深渊远征   ·   林冠 → 断风岭 → 回声湖", startDive);
+    add("练习路线   ·   垂露森林", descend);
+  }
   if (panel === 5) {
     add("继续探索", closePanel);
     add("携带战利品返回风铃镇", () => bank(false));
@@ -356,6 +360,7 @@ function use() {
     if (i >= 0) openPanel(i);
     else say("向门前再走几步");
   } else if (camp()) openPanel(5);
+  else if (dive) cast();
   else if (cave && p.x < 160) {
     cave = false;
     p.x = 1320;
@@ -429,6 +434,12 @@ function controls() {
     ? [...buttons.slice(0, 2), [1000, 536, "use", "进入"]]
     : [
         ...buttons,
+        ...(dive
+          ? [
+              [310, 536, "down", "降"],
+              [310, 445, "hook", "索"],
+            ]
+          : []),
         [710, 536, "heavy", "重"],
         [610, 536, "guard", "反"],
         [510, 536, "use", "用"],

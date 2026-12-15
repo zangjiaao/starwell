@@ -8,7 +8,11 @@ let html = read("index.html")
     /<script src="town.js"><\/script>/,
     () => "<script>" + read("town.js") + "</script>",
   );
-for (const asset of ["town.png", "forest.png"]) {
+html = html.replace(
+  '<script src="depths.js"></script>',
+  () => "<script>" + read("depths.js") + "</script>",
+);
+for (const asset of ["town.png", "forest.png", "depths.png"]) {
   if (!html.includes(asset)) throw Error("Missing reference to " + asset);
   html = html.replace(
     asset,
