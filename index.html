@@ -149,7 +149,25 @@ box(-20,-63,40,3,ink);box(-20,-63,40*m.hp/(m.b?18:3),3,'#ff8769')
 g.restore()}
 function draw(now){
 let u=now*.001
-if(bg.naturalWidth)g.drawImage(bg,-cam*.073,0,1320,600)
+// Reset every frame even while the forest is loading or unavailable.
+g.clearRect(0,0,c.width,c.height)
+if(bg.complete && bg.naturalWidth){
+  g.drawImage(bg,-cam*.073,0,1320,600)
+}else{
+  const sky=g.createLinearGradient(0,0,0,c.height)
+  sky.addColorStop(0,'#17414a')
+  sky.addColorStop(.5,'#579b91')
+  sky.addColorStop(1,'#071c22')
+  g.fillStyle=sky
+  g.fillRect(0,0,c.width,c.height)
+  for(let layer=0;layer<3;layer++){
+    for(let i=0;i<12;i++){
+      const x=i*140-160-cam*(layer+1)*.025
+      const y=280+layer*105+90*sin(i*7+layer)
+      oval(x,y+300,105,300,['#396e71','#235558','#113840'][layer])
+    }
+  }
+}
 for(let i=0;i<58;i++)oval((i*239+u*14)%1080,(i*71+600-((u*12)%600)+sin(i+u)*10)%600,2,2,'#ffffbca8')
 g.save();g.translate(-cam,0)
 land.forEach(([x,y,w])=>{if(x<cam+1100&&x+w>cam-20)terrain(x,y,w)})
