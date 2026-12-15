@@ -20,6 +20,7 @@
     }
   </style>
   <canvas width="1080" height="600"></canvas>
+  <script src="depths.js"></script>
   <script src="town.js"></script>
   <script>
     const c = document.querySelector("canvas"),
@@ -107,6 +108,7 @@
       keys = {},
       touch = false;
     function reset() {
+      dive = null;
       keys = {};
       p = {
         ore: 0,
@@ -202,6 +204,12 @@
         return;
       }
       if (mode === "dead") {
+        if (dive) {
+          dive.anchor = null;
+          dive.shots = [];
+          dive.scroll = max(0, p.home[1] - 237);
+          dive.slow = false;
+        }
         p.hp = p.hmax;
         [p.x, p.y] = p.home;
         p.v = p.dash = 0;
@@ -216,6 +224,16 @@
         return;
       }
       if (mode !== "run" || p.climb) return;
+      if (dive) {
+        if (dive.anchor) return;
+        if (k === "hook") return cast();
+        if (k === "down" && p.ground && p.y < 3910) {
+          dive.skip = p.y;
+          p.ground = false;
+          p.v = 1;
+          return;
+        }
+      }
       if (k === "use" || k === "start") return use();
       if (town) return;
       if (!cave && (k === "attack" || k === "heavy") && !p.slash && !p.guard)
@@ -245,6 +263,8 @@
     }
     const map = {
       KeyA: "left",
+      KeyS: "down",
+      KeyR: "hook",
       ArrowLeft: "left",
       KeyD: "right",
       ArrowRight: "right",
@@ -336,6 +356,7 @@
         }
     }
     function damage(m, n) {
+      if (dive && m.b && dive.bells.size < 2) return;
       m.hp -= n;
       m.flash = 10;
       burst(m.x, m.y - 32, gold);
@@ -356,38 +377,7 @@
       tone(960);
       say("弹反 · 反击 4 点伤害");
     }
-    function step() {
-      if (mode !== "run") return;
-      t++;
-      ttl--;
-      for (let k of ["hit", "dash", "cool", "slash", "guard", "recover"])
-        if (p[k]) p[k]--;
-      if (town) return walk(1030);
-      if (cave || p.climb) return caveStep();
-      walk(4130);
-      fallOn(land);
-      if (p.y > 650) return hurt(true);
-      if (p.ground && p.x > 1880 && p.y === 355 && p.home[0] < 1800) {
-        p.home = [1900, 355];
-        p.hp = p.hmax;
-        say("营火已点燃 · 生命恢复，记录返程点");
-        tone(880);
-      }
-      if (p.ground && p.x > 3210 && p.home[0] < 3200) {
-        p.home = [3230, 445];
-        p.hp = p.hmax;
-        say("营火已点燃 · 跳过震波，或闪避穿过");
-        tone(880);
-      }
-      loot.forEach(([x, y, s], i) => {
-        if (!p.items[i] && abs(x - p.x) < 40 && abs(y - p.y) < 60) {
-          p.items[i] = true;
-          say(s);
-          tone(990, 0.7);
-          burst(x, y - 40, gold);
-          if (i === 2) p.hp = p.hmax = 8;
-        }
-      });
+    function attack() {
       if (
         (p.queued || held("attack") || held("heavy")) &&
         !p.slash &&
@@ -413,6 +403,48 @@
             );
           }
       }
+    }
+    function advanceParticles() {
+      bits = bits.filter((b) => {
+        b.x += b.u;
+        b.y += b.v += 0.24;
+        return --b.life;
+      });
+    }
+    function step() {
+      if (mode !== "run") return;
+      t++;
+      ttl--;
+      for (let k of ["hit", "dash", "cool", "slash", "guard", "recover"])
+        if (p[k]) p[k]--;
+      if (town) return walk(1030);
+      if (dive) return diveStep();
+      if (cave || p.climb) return caveStep();
+      walk(4130);
+      fallOn(land);
+      if (p.y > 650) return hurt(true);
+      if (p.ground && p.x > 1880 && p.y === 355 && p.home[0] < 1800) {
+        p.home = [1900, 355];
+        p.hp = p.hmax;
+        say("营火已点燃 · 生命恢复，记录返程点");
+        tone(880);
+      }
+      if (p.ground && p.x > 3210 && p.home[0] < 3200) {
+        p.home = [3230, 445];
+        p.hp = p.hmax;
+        say("营火已点燃 · 跳过震波，或闪避穿过");
+        tone(880);
+      }
+      loot.forEach(([x, y, s], i) => {
+        if (!p.items[i] && abs(x - p.x) < 40 && abs(y - p.y) < 60) {
+          p.items[i] = true;
+          say(s);
+          tone(990, 0.7);
+          burst(x, y - 40, gold);
+          if (i === 2) p.hp = p.hmax = 8;
+        }
+      });
+      attack();
       for (let m of foes)
         if (m.hp > 0) {
           let [x, y, w] = land[m.i],
@@ -450,11 +482,7 @@
         return w.x > 3160 && w.x < 4180;
       });
       if (foes[5].hp <= 0) waves = [];
-      bits = bits.filter((b) => {
-        b.x += b.u;
-        b.y += b.v += 0.24;
-        return --b.life;
-      });
+      advanceParticles();
       cam += (max(0, min(3100, p.x - 355)) - cam) * 0.12;
       if (p.x > 4020 && foes[5].hp <= 0 && p.hp) {
         mode = "win";
@@ -625,6 +653,7 @@
       // Reset every frame even while the forest is loading or unavailable.
       g.clearRect(0, 0, c.width, c.height);
       if (town) drawTown(u);
+      else if (dive) drawDive();
       else if (cave) drawCave(u);
       else {
         if (bg.complete && bg.naturalWidth) {
@@ -715,7 +744,7 @@
           "圣遗物  " +
             p.items.filter(Boolean).length +
             " / 4  ·  " +
-            (cave ? "月茧洞" : "地下一层"),
+            (dive ? layers[layer(p.y)] : cave ? "月茧洞" : "地下一层"),
           903,
           52,
           17,
@@ -734,7 +763,8 @@
           16,
           gold,
         );
-        if (
+        if (dive) diveInfo();
+        else if (
           ttl > 0 ||
           (!cave && (p.x < 360 || (p.x > 3120 && foes[5].hp > 0)))
         ) {
@@ -752,7 +782,15 @@
           );
         }
         if (touch) touchUI();
-        else
+        else if (dive) {
+          box(110, 547, 860, 40, "#071e26db", 18);
+          label(
+            "AD 移动   S 下落   按住空格滑翔   R 攀索   J / L 攻击   K 闪避   F 弹反   Q 药   E 营火",
+            540,
+            574,
+            16,
+          );
+        } else
           label(
             "A D 移动    空格 跳跃    J 轻击    L 重击    F 弹反    K 闪避    Q 药剂    E 互动    Esc 暂停",
             540,
@@ -766,7 +804,7 @@
         label(
           {
             title: "坠 星 之 井",
-            dead: "迷失于林间",
+            dead: "迷失于深渊",
             win: "星门已开启",
             pause: "旅途暂停",
           }[mode],
@@ -776,7 +814,7 @@
         );
         label(
           mode === "title"
-            ? "地表  ·  风铃镇     /     地下一层  ·  垂露森林"
+            ? "风铃镇    /    垂露林冠   ·   断风岭   ·   回声湖"
             : mode === "dead"
               ? "星矿减半，遗物保留"
               : town
