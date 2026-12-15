@@ -21,6 +21,7 @@
   </style>
   <canvas width="1080" height="600"></canvas>
   <script src="depths.js"></script>
+  <script src="wild.js"></script>
   <script src="town.js"></script>
   <script>
     const c = document.querySelector("canvas"),
@@ -183,6 +184,7 @@
         waves = [];
       }
       if (!p.hp) {
+        if (dive?.wild) return wildDeath();
         mode = "dead";
         p.ore = Math.floor(p.ore / 2);
       }
@@ -198,12 +200,18 @@
         tone(523);
         return;
       }
+      if (mode === "chart") {
+        mode = "run";
+        keys = {};
+        return;
+      }
       if (mode === "panel") return menuInput(k);
       if (mode === "win") {
         bank(true);
         return;
       }
       if (mode === "dead") {
+        if (dive?.wild) return arrive(965);
         if (dive) {
           dive.anchor = null;
           dive.shots = [];
@@ -224,7 +232,9 @@
         return;
       }
       if (mode !== "run" || p.climb) return;
-      if (dive) {
+      if (dive?.wild) {
+        if (wildUse(k)) return;
+      } else if (dive) {
         if (dive.anchor) return;
         if (k === "hook") return cast();
         if (k === "down" && p.ground && p.y < 3910) {
@@ -262,6 +272,7 @@
       }
     }
     const map = {
+      KeyM: "map",
       KeyA: "left",
       KeyS: "down",
       KeyR: "hook",
@@ -319,6 +330,11 @@
         else closePanel();
         return;
       }
+      if (mode === "run" && dive?.wild && y < 77 && x > 370 && x < 712) {
+        press("map");
+        keys.map = false;
+        return;
+      }
       if (mode === "run" && town && y >= 288 && y <= 345) {
         let i = stops.findIndex((a) => abs(a - x) < 90);
         if (i >= 0) {
@@ -339,10 +355,10 @@
       keys[pointers[e.pointerId]] = false;
       delete pointers[e.pointerId];
     };
-    function walk(limit) {
+    function walk(limit, lower = 25) {
       let dir = +!!held("right") - !!held("left");
       if (dir && !p.dash) p.face = dir;
-      p.x = max(25, min(limit, p.x + (p.dash ? 11 * p.face : dir * 4.35)));
+      p.x = max(lower, min(limit, p.x + (p.dash ? 11 * p.face : dir * 4.35)));
     }
     function fallOn(platforms) {
       let prev = p.y;
@@ -356,7 +372,7 @@
         }
     }
     function damage(m, n) {
-      if (dive && m.b && dive.bells.size < 2) return;
+      if (dive && !dive.wild && m.b && dive.bells.size < 2) return;
       m.hp -= n;
       m.flash = 10;
       burst(m.x, m.y - 32, gold);
@@ -418,6 +434,7 @@
       for (let k of ["hit", "dash", "cool", "slash", "guard", "recover"])
         if (p[k]) p[k]--;
       if (town) return walk(1030);
+      if (dive?.wild) return wildStep();
       if (dive) return diveStep();
       if (cave || p.climb) return caveStep();
       walk(4130);
@@ -653,6 +670,7 @@
       // Reset every frame even while the forest is loading or unavailable.
       g.clearRect(0, 0, c.width, c.height);
       if (town) drawTown(u);
+      else if (dive?.wild) drawWild();
       else if (dive) drawDive();
       else if (cave) drawCave(u);
       else {
@@ -731,6 +749,7 @@
         for (let b of bits) oval(b.x, b.y, b.life / 9, b.life / 9, b.col);
         g.restore();
       }
+      if (mode === "chart") return drawChart();
       if (mode === "panel") return drawPanel();
       if (mode === "run") {
         if (town) return touchUI();
@@ -742,9 +761,15 @@
         box(792, 20, 263, 50, "#071e26df", 14);
         label(
           "圣遗物  " +
-            p.items.filter(Boolean).length +
-            " / 4  ·  " +
-            (dive ? layers[layer(p.y)] : cave ? "月茧洞" : "地下一层"),
+            (dive?.wild ? dive.seen.size : p.items.filter(Boolean).length) +
+            (dive?.wild ? " / 7  ·  " : " / 4  ·  ") +
+            (dive?.wild
+              ? districts[wildLayer(p.y)]
+              : dive
+                ? layers[layer(p.y)]
+                : cave
+                  ? "月茧洞"
+                  : "地下一层"),
           903,
           52,
           17,
@@ -763,7 +788,8 @@
           16,
           gold,
         );
-        if (dive) diveInfo();
+        if (dive?.wild) wildInfo();
+        else if (dive) diveInfo();
         else if (
           ttl > 0 ||
           (!cave && (p.x < 360 || (p.x > 3120 && foes[5].hp > 0)))
@@ -785,7 +811,9 @@
         else if (dive) {
           box(110, 547, 860, 40, "#071e26db", 18);
           label(
-            "AD 移动   S 下落   按住空格滑翔   R 攀索   J / L 攻击   K 闪避   F 弹反   Q 药   E 营火",
+            dive.wild
+              ? "AD 移动   S 穿木桥   按住空格滑翔   R 攀索   J / L 攻击   K 闪避   F 弹反   Q 药   E 营火"
+              : "AD 移动   S 下落   按住空格滑翔   R 攀索   J / L 攻击   K 闪避   F 弹反   Q 药   E 营火",
             540,
             574,
             16,
@@ -816,7 +844,9 @@
           mode === "title"
             ? "风铃镇    /    垂露林冠   ·   断风岭   ·   回声湖"
             : mode === "dead"
-              ? "星矿减半，遗物保留"
+              ? dive?.wild
+                ? "本次收获遗失 · 已探索地图保留"
+                : "星矿减半，遗物保留"
               : town
                 ? "地表 · 风铃镇"
                 : "圣遗物  " +
@@ -833,7 +863,7 @@
         g.fillText(
           {
             title: "点击出发  /  Enter",
-            dead: "返回营火",
+            dead: dive?.wild ? "返回风铃镇" : "返回营火",
             win: "携带战利品返镇",
             pause: "继续探索",
           }[mode],

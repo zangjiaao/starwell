@@ -90,6 +90,7 @@ function nearby() {
   return stops.findIndex((x) => abs(x - p.x) < 94);
 }
 function camp() {
+  if (dive?.wild) return wildCamp();
   if (dive) return diveCamp();
   return (
     !cave &&
@@ -218,14 +219,34 @@ function options() {
       },
     );
   }
+  if (panel === 6) {
+    heirlooms.forEach(([rank, name, effect], i) =>
+      add(
+        book.gifts?.[i]
+          ? rank + " · " + name + "   " + effect
+          : "未带回   ·   " + districts[i],
+        () => say(book.gifts?.[i] ? effect : "探索岩洞，带回遗物后永久生效"),
+      ),
+    );
+  }
   if (panel === 4) {
+    add("荒野下潜   ·   未知地图 / 单向深井", startWild);
     add("深渊远征   ·   林冠 → 断风岭 → 回声湖", startDive);
     add("练习路线   ·   垂露森林", descend);
   }
-  if (panel === 5) {
+  if (panel === 5 && dive?.wild) {
+    add("继续下潜", closePanel);
+    add(
+      "撤离 · 保留遗物，交出 " +
+        Math.ceil((p.ore * wildLayer(p.y)) / 3) +
+        " 块星矿",
+      () => wildBank(false),
+    );
+  } else if (panel === 5) {
     add("继续探索", closePanel);
     add("携带战利品返回风铃镇", () => bank(false));
   }
+  if (panel === 4) add("查看永久遗物", () => openPanel(6));
   add("离开", closePanel);
   return actions;
 }
@@ -246,14 +267,24 @@ function menuInput(k) {
 function drawPanel() {
   box(0, 0, 1080, 600, "#01131b99");
   box(234, 53, 612, 494, "#092831fa", 24);
-  label(panel === 5 ? "营火 · 安全返程" : places[panel], 540, 106, 29, gold);
+  label(
+    panel === 6
+      ? "深层遗物 · 永久生效"
+      : panel === 5
+        ? "营火 · 返程"
+        : places[panel],
+    540,
+    106,
+    29,
+    gold,
+  );
   label(
     panel === 5
       ? "本次星矿 " +
           p.ore +
           "   ·   遗物 " +
-          p.items.filter(Boolean).length +
-          " / 4"
+          (dive?.wild ? dive.seen.size : p.items.filter(Boolean).length) +
+          (dive?.wild ? " / 7" : " / 4")
       : "铃币 " +
           book.coins +
           "     星矿 " +
@@ -270,8 +301,11 @@ function drawPanel() {
     "进阶技能二选一 · 重新学习会替换当前分支",
     "药剂仅供下次下潜 · 按 Q 恢复 3 点生命",
     "选择武器后，下次出发自动装备",
-    "营火可提前返镇 · 星门通关奖励 6 铃币",
-    "阵亡损失一半星矿，遗物保留",
+    "荒野阵亡失去本次全部收获 · 地图保留",
+    dive?.wild
+      ? "跨层不可折返 · 阵亡失去本次全部收获"
+      : "阵亡损失一半星矿，遗物保留",
+    "仅在荒野下潜中生效",
   ];
   label(ttl > 0 ? notice : notes[panel], 540, 179, 16, gold);
   rows = options();
@@ -438,6 +472,7 @@ function controls() {
           ? [
               [310, 536, "down", "降"],
               [310, 445, "hook", "索"],
+              ...(dive.wild ? [[210, 445, "map", "图"]] : []),
             ]
           : []),
         [710, 536, "heavy", "重"],

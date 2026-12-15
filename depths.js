@@ -187,9 +187,13 @@ function updateFoes() {
     });
   }
   for (const m of foes) {
-    if (m.hp <= 0) continue;
+    if (m.hp <= 0 || mode === "dead") continue;
     if (m.flash) m.flash--;
-    if (abs(p.y - m.oy) > 440 || (ridge(m.oy) && m.ox < 540 !== p.x < 540))
+    if (
+      abs(p.y - m.oy) > 440 ||
+      (!dive.wild && ridge(m.oy) && m.ox < 540 !== p.x < 540) ||
+      (dive.wild && abs(m.ox - p.x) > 950)
+    )
       continue;
     let dx = p.x - m.x,
       dy = p.y - m.y,
@@ -244,9 +248,16 @@ function updateFoes() {
     }
   }
   dive.shots = shots.filter((s) => {
+    if (mode === "dead") return false;
     s.x += s.u;
     s.y += s.v;
-    if (--s.life <= 0 || s.m.hp <= 0 || s.x < 0 || s.x > 1080) return false;
+    if (
+      --s.life <= 0 ||
+      s.m.hp <= 0 ||
+      s.x < 0 ||
+      s.x > (dive.wild ? span : 1080)
+    )
+      return false;
     if (Math.hypot(p.x - s.x, p.y - 35 - s.y) < 29) {
       if (p.guard) parry(s.m);
       else hurt();
@@ -569,7 +580,10 @@ function diveInfo() {
       p.x < 540
         ? "落地停步让蛾安静 · 滑翔穿过暗洞"
         : "横风 " + (dive.wind > 0 ? "→" : "←") + "    ·    红线锁定后闪避俯冲";
-  else hint = dive.bells.has(3) ? "湖底就在下方 · 营火可提前返镇" : "左下有最后一枚缄钟 · 营火可提前返镇";
+  else
+    hint = dive.bells.has(3)
+      ? "湖底就在下方 · 营火可提前返镇"
+      : "左下有最后一枚缄钟 · 营火可提前返镇";
   tag(hint, 540, 103, 460);
   // Depth gauge with uncollected bells on their respective sides.
   box(1040, 116, 5, 332, "#092736cc", 2);
